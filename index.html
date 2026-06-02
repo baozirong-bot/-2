@@ -1,0 +1,631 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#121212" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <link rel="manifest" href="manifest.json" />
+  <link rel="icon" type="image/svg+xml" href="icon.svg" />
+  <title>每日打卡</title>
+  <style>
+    :root {
+      --bg: #121212;
+      --card: #1e1e1e;
+      --text: #f3f3f3;
+      --muted: #a0a0a0;
+      --accent: #4caf50;
+      --border: #2d2d2d;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      display: flex;
+      justify-content: center;
+      padding: 24px 12px;
+    }
+    .app {
+      width: 100%;
+      max-width: 560px;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 18px;
+      box-shadow: 0 8px 28px rgba(0, 0, 0, 0.35);
+    }
+    h1 {
+      margin: 0 0 14px;
+      font-size: 24px;
+      text-align: center;
+    }
+    .toolbar {
+      display: flex;
+      gap: 10px;
+      align-items: center;
+      margin-bottom: 14px;
+      flex-wrap: wrap;
+    }
+    .toolbar label {
+      color: var(--muted);
+      font-size: 14px;
+    }
+    .toolbar input[type="date"] {
+      background: #2a2a2a;
+      border: 1px solid #3a3a3a;
+      color: var(--text);
+      padding: 8px 10px;
+      border-radius: 8px;
+    }
+    .task-editor {
+      display: flex;
+      gap: 8px;
+      margin: 6px 0 14px;
+    }
+    .task-editor input {
+      flex: 1;
+      background: #2a2a2a;
+      border: 1px solid #3a3a3a;
+      color: var(--text);
+      padding: 10px 12px;
+      border-radius: 8px;
+      outline: none;
+    }
+    .task-editor button,
+    .history-btn {
+      background: #2f6f36;
+      color: #f1fff2;
+      border: 1px solid #3f8f48;
+      padding: 9px 12px;
+      border-radius: 8px;
+      cursor: pointer;
+      transition: transform 0.15s ease, background 0.2s ease;
+    }
+    .task-editor button:hover,
+    .history-btn:hover {
+      background: #3d8545;
+      transform: translateY(-1px);
+    }
+    .task-list {
+      display: grid;
+      gap: 8px;
+      margin: 6px 0 18px;
+    }
+    .task {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      background: #252525;
+      border: 1px solid #303030;
+      border-radius: 10px;
+      padding: 10px 12px;
+      cursor: grab;
+      transition: background 0.2s ease, transform 0.15s ease, opacity 0.25s ease;
+      animation: slideIn 0.2s ease both;
+      user-select: none;
+      touch-action: none;
+    }
+    .task:hover {
+      background: #2b2b2b;
+      transform: translateY(-1px);
+    }
+    .task input {
+      width: 18px;
+      height: 18px;
+      accent-color: var(--accent);
+      cursor: pointer;
+    }
+    .task .name {
+      flex: 1;
+    }
+    .delete-btn {
+      border: none;
+      background: transparent;
+      color: #bdbdbd;
+      font-size: 18px;
+      line-height: 1;
+      width: 28px;
+      height: 28px;
+      border-radius: 50%;
+      cursor: pointer;
+      transition: background 0.2s ease, color 0.2s ease;
+    }
+    .delete-btn:hover {
+      background: #3a1f1f;
+      color: #ff8a80;
+    }
+    .task.drag-source {
+      opacity: 0.55;
+      border-color: #4db6ac;
+      box-shadow: 0 0 0 1px rgba(77, 182, 172, 0.6);
+      transform: scale(0.99);
+    }
+    .task.drop-target {
+      border-color: #64b5f6;
+      box-shadow: 0 0 0 1px rgba(100, 181, 246, 0.7);
+    }
+    .task.done span {
+      color: #c8e6c9;
+      text-decoration: line-through;
+      text-decoration-thickness: 1.5px;
+    }
+    .progress-wrap {
+      margin-top: 10px;
+    }
+    .progress-info {
+      display: flex;
+      justify-content: space-between;
+      color: var(--muted);
+      font-size: 14px;
+      margin-bottom: 8px;
+    }
+    .progress-bar {
+      width: 100%;
+      height: 12px;
+      border-radius: 999px;
+      background: #303030;
+      overflow: hidden;
+      border: 1px solid #3a3a3a;
+    }
+    .progress-fill {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, #43a047, #66bb6a);
+      transition: width 0.2s ease;
+    }
+    .tips {
+      margin-top: 10px;
+      color: var(--muted);
+      font-size: 12px;
+      text-align: center;
+    }
+    .history-wrap {
+      margin-top: 14px;
+    }
+    .history-panel {
+      max-height: 0;
+      overflow: hidden;
+      opacity: 0;
+      transform: translateY(-4px);
+      transition: max-height 0.3s ease, opacity 0.25s ease, transform 0.25s ease;
+    }
+    .history-panel.open {
+      max-height: 520px;
+      opacity: 1;
+      transform: translateY(0);
+      overflow-y: auto;
+      margin-top: 10px;
+      border-top: 1px solid var(--border);
+      padding-top: 10px;
+    }
+    .history-item {
+      background: #252525;
+      border: 1px solid #313131;
+      border-radius: 10px;
+      padding: 10px;
+      margin-bottom: 8px;
+      animation: fadeIn 0.2s ease both;
+    }
+    .history-title {
+      font-size: 14px;
+      color: #dfdfdf;
+      margin-bottom: 6px;
+    }
+    .history-tasks {
+      color: var(--muted);
+      font-size: 13px;
+      line-height: 1.45;
+      word-break: break-word;
+    }
+    @keyframes slideIn {
+      from { opacity: 0; transform: translateY(4px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(2px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+  </style>
+</head>
+<body>
+  <main class="app">
+    <h1>每日打卡</h1>
+
+    <div class="toolbar">
+      <label for="datePicker">选择日期：</label>
+      <input id="datePicker" type="date" />
+    </div>
+
+    <div class="task-editor">
+      <input id="newTaskInput" type="text" placeholder="输入新任务名称" maxlength="40" />
+      <button id="addTaskBtn" type="button">添加</button>
+    </div>
+
+    <section id="taskList" class="task-list"></section>
+
+    <section class="progress-wrap">
+      <div class="progress-info">
+        <span id="progressText">已完成 0 / 11</span>
+        <span id="progressPercent">0%</span>
+      </div>
+      <div class="progress-bar">
+        <div id="progressFill" class="progress-fill"></div>
+      </div>
+      <div class="tips">长按任务卡片后拖拽可调整顺序，数据自动保存到 localStorage</div>
+    </section>
+
+    <section class="history-wrap">
+      <button id="historyBtn" class="history-btn" type="button">历史</button>
+      <div id="historyPanel" class="history-panel"></div>
+    </section>
+  </main>
+
+  <script>
+    const DEFAULT_TASKS = [
+      "万象会员积分",
+      "京东积分",
+      "咸鱼积分",
+      "多邻国日语课",
+      "大众点评积分",
+      "支付宝积分",
+      "支付宝红包",
+      "移动积分",
+      "美团积分",
+      "风月签到",
+      "宜家打卡"
+    ];
+
+    const STORAGE_KEY = "daily-checkin-records-v2";
+    const datePicker = document.getElementById("datePicker");
+    const newTaskInput = document.getElementById("newTaskInput");
+    const addTaskBtn = document.getElementById("addTaskBtn");
+    const taskList = document.getElementById("taskList");
+    const progressText = document.getElementById("progressText");
+    const progressPercent = document.getElementById("progressPercent");
+    const progressFill = document.getElementById("progressFill");
+    const historyBtn = document.getElementById("historyBtn");
+    const historyPanel = document.getElementById("historyPanel");
+    let historyOpen = false;
+    let longPressTimer = null;
+    let pointerState = null;
+    let draggingIndex = -1;
+    let activeDragElement = null;
+    let activeDropElement = null;
+
+    function getToday() {
+      const now = new Date();
+      const yyyy = now.getFullYear();
+      const mm = String(now.getMonth() + 1).padStart(2, "0");
+      const dd = String(now.getDate()).padStart(2, "0");
+      return `${yyyy}-${mm}-${dd}`;
+    }
+
+    function getDateBefore(daysAgo) {
+      const d = new Date();
+      d.setDate(d.getDate() - daysAgo);
+      const yyyy = d.getFullYear();
+      const mm = String(d.getMonth() + 1).padStart(2, "0");
+      const dd = String(d.getDate()).padStart(2, "0");
+      return `${yyyy}-${mm}-${dd}`;
+    }
+
+    function uniqueSortedIndexes(indexes, maxLen) {
+      return [...new Set(indexes.filter((x) => Number.isInteger(x) && x >= 0 && x < maxLen))].sort((a, b) => a - b);
+    }
+
+    function migrateLegacyStore(raw) {
+      if (!raw || typeof raw !== "object") {
+        return { tasks: DEFAULT_TASKS.slice(), records: {} };
+      }
+      if (Array.isArray(raw.tasks) && raw.records && typeof raw.records === "object") {
+        const tasks = raw.tasks.map((x) => String(x));
+        const records = {};
+        Object.keys(raw.records).forEach((dateKey) => {
+          const value = raw.records[dateKey];
+          if (Array.isArray(value)) {
+            records[dateKey] = uniqueSortedIndexes(value, tasks.length);
+            return;
+          }
+          if (value && typeof value === "object") {
+            const idx = [];
+            tasks.forEach((task, i) => {
+              if (value[task] === true) idx.push(i);
+            });
+            records[dateKey] = idx;
+          }
+        });
+        return { tasks: tasks.length ? tasks : DEFAULT_TASKS.slice(), records };
+      }
+      const tasks = DEFAULT_TASKS.slice();
+      const records = {};
+      Object.keys(raw).forEach((dateKey) => {
+        const value = raw[dateKey];
+        if (value && typeof value === "object" && !Array.isArray(value)) {
+          const idx = [];
+          tasks.forEach((task, i) => {
+            if (value[task] === true) idx.push(i);
+          });
+          records[dateKey] = idx;
+        }
+      });
+      return { tasks, records };
+    }
+
+    function loadStore() {
+      try {
+        const rawV2 = localStorage.getItem(STORAGE_KEY);
+        if (rawV2) return migrateLegacyStore(JSON.parse(rawV2));
+        const oldKey = "daily-checkin-records-v1";
+        const oldRaw = localStorage.getItem(oldKey);
+        return oldRaw ? migrateLegacyStore(JSON.parse(oldRaw)) : { tasks: DEFAULT_TASKS.slice(), records: {} };
+      } catch (err) {
+        console.error("读取本地数据失败:", err);
+        return { tasks: DEFAULT_TASKS.slice(), records: {} };
+      }
+    }
+
+    function saveStore(store) {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(store));
+    }
+
+    function ensureDateRecord(store, dateKey) {
+      if (!store.records[dateKey]) store.records[dateKey] = [];
+      store.records[dateKey] = uniqueSortedIndexes(store.records[dateKey], store.tasks.length);
+      return store.records[dateKey];
+    }
+
+    function moveTaskWithRecords(store, fromIndex, toIndex) {
+      if (fromIndex === toIndex) return;
+      const len = store.tasks.length;
+      if (fromIndex < 0 || toIndex < 0 || fromIndex >= len || toIndex >= len) return;
+
+      const oldOrder = store.tasks.slice();
+      const newOrder = store.tasks.slice();
+      const [movedTask] = newOrder.splice(fromIndex, 1);
+      newOrder.splice(toIndex, 0, movedTask);
+      store.tasks = newOrder;
+
+      const oldToNew = new Map();
+      oldOrder.forEach((task, oldIdx) => {
+        const newIdx = newOrder.indexOf(task);
+        oldToNew.set(oldIdx, newIdx);
+      });
+
+      Object.keys(store.records).forEach((dateKey) => {
+        const oldDone = uniqueSortedIndexes(store.records[dateKey] || [], oldOrder.length);
+        const remapped = oldDone
+          .map((oldIdx) => oldToNew.get(oldIdx))
+          .filter((idx) => Number.isInteger(idx));
+        store.records[dateKey] = uniqueSortedIndexes(remapped, store.tasks.length);
+      });
+    }
+
+    function clearPressState() {
+      if (longPressTimer) {
+        clearTimeout(longPressTimer);
+        longPressTimer = null;
+      }
+      pointerState = null;
+      if (activeDragElement) activeDragElement.classList.remove("drag-source");
+      if (activeDropElement) activeDropElement.classList.remove("drop-target");
+      activeDragElement = null;
+      activeDropElement = null;
+      draggingIndex = -1;
+    }
+
+    function onTaskPointerDown(event, label, idx) {
+      if (event.pointerType === "mouse" && event.button !== 0) return;
+      if (event.target.closest("input,button")) return;
+
+      pointerState = {
+        pointerId: event.pointerId,
+        startX: event.clientX,
+        startY: event.clientY,
+        activated: false
+      };
+      if (label.setPointerCapture) label.setPointerCapture(event.pointerId);
+
+      longPressTimer = setTimeout(() => {
+        if (!pointerState || pointerState.pointerId !== event.pointerId) return;
+        pointerState.activated = true;
+        draggingIndex = idx;
+        activeDragElement = label;
+        label.classList.add("drag-source");
+      }, 320);
+    }
+
+    function onTaskPointerMove(event) {
+      if (!pointerState || pointerState.pointerId !== event.pointerId) return;
+
+      const moved = Math.hypot(
+        event.clientX - pointerState.startX,
+        event.clientY - pointerState.startY
+      );
+      if (!pointerState.activated && moved > 10) {
+        clearPressState();
+        return;
+      }
+
+      if (!pointerState.activated) return;
+      event.preventDefault();
+
+      const elem = document.elementFromPoint(event.clientX, event.clientY);
+      const target = elem ? elem.closest(".task") : null;
+
+      if (activeDropElement && activeDropElement !== target) {
+        activeDropElement.classList.remove("drop-target");
+      }
+      activeDropElement = target && target !== activeDragElement ? target : null;
+      if (activeDropElement) activeDropElement.classList.add("drop-target");
+    }
+
+    function onTaskPointerUp(event) {
+      if (!pointerState || pointerState.pointerId !== event.pointerId) return;
+      if (!pointerState.activated) {
+        clearPressState();
+        return;
+      }
+
+      const toIndex = activeDropElement ? Number(activeDropElement.dataset.index) : draggingIndex;
+      if (Number.isInteger(toIndex) && toIndex >= 0 && toIndex !== draggingIndex) {
+        const store = loadStore();
+        moveTaskWithRecords(store, draggingIndex, toIndex);
+        saveStore(store);
+        clearPressState();
+        render();
+        return;
+      }
+      clearPressState();
+    }
+    window.addEventListener("pointerup", clearPressState);
+
+    function renderHistory(store) {
+      historyPanel.innerHTML = "";
+      const last30 = [];
+      for (let i = 0; i < 30; i += 1) last30.push(getDateBefore(i));
+
+      const items = last30
+        .filter((dateKey) => Array.isArray(store.records[dateKey]) && store.records[dateKey].length >= 0)
+        .map((dateKey) => ({ dateKey, doneIndexes: uniqueSortedIndexes(store.records[dateKey] || [], store.tasks.length) }));
+
+      if (!items.length) {
+        historyPanel.innerHTML = '<div class="history-item"><div class="history-title">最近30天暂无记录</div></div>';
+        return;
+      }
+
+      items.forEach(({ dateKey, doneIndexes }) => {
+        const doneTasks = doneIndexes.map((idx) => store.tasks[idx]).filter(Boolean);
+        const card = document.createElement("div");
+        card.className = "history-item";
+        card.innerHTML = `
+          <div class="history-title">${dateKey} · ${doneTasks.length}/${store.tasks.length}</div>
+          <div class="history-tasks">${doneTasks.length ? doneTasks.join("、") : "未完成任务"}</div>
+        `;
+        historyPanel.appendChild(card);
+      });
+    }
+
+    function render() {
+      const dateKey = datePicker.value;
+      const store = loadStore();
+      if (!Array.isArray(store.tasks) || store.tasks.length === 0) {
+        store.tasks = DEFAULT_TASKS.slice();
+      }
+      const record = ensureDateRecord(store, dateKey);
+      saveStore(store);
+
+      taskList.innerHTML = "";
+      let done = 0;
+
+      store.tasks.forEach((task, idx) => {
+        const checked = record.includes(idx);
+        if (checked) done += 1;
+
+        const label = document.createElement("label");
+        label.className = "task" + (checked ? " done" : "");
+        label.dataset.index = String(idx);
+        label.addEventListener("pointerdown", (event) => onTaskPointerDown(event, label, idx));
+        label.addEventListener("pointermove", onTaskPointerMove);
+        label.addEventListener("pointerup", onTaskPointerUp);
+        label.addEventListener("pointercancel", clearPressState);
+        label.addEventListener("lostpointercapture", clearPressState);
+
+        const input = document.createElement("input");
+        input.type = "checkbox";
+        input.checked = checked;
+        input.addEventListener("change", () => {
+          const latestStore = loadStore();
+          const latestRecord = ensureDateRecord(latestStore, datePicker.value);
+          if (input.checked && !latestRecord.includes(idx)) latestRecord.push(idx);
+          if (!input.checked) {
+            const pos = latestRecord.indexOf(idx);
+            if (pos >= 0) latestRecord.splice(pos, 1);
+          }
+          latestStore.records[datePicker.value] = uniqueSortedIndexes(latestRecord, latestStore.tasks.length);
+          saveStore(latestStore);
+          render();
+        });
+
+        const text = document.createElement("span");
+        text.className = "name";
+        text.textContent = task;
+
+        const del = document.createElement("button");
+        del.type = "button";
+        del.className = "delete-btn";
+        del.textContent = "×";
+        del.title = "删除任务";
+        del.addEventListener("click", (event) => {
+          event.preventDefault();
+          event.stopPropagation();
+          const ok = window.confirm(`确定删除任务「${task}」吗？`);
+          if (!ok) return;
+          const latestStore = loadStore();
+          latestStore.tasks.splice(idx, 1);
+          Object.keys(latestStore.records).forEach((date) => {
+            const mapped = (latestStore.records[date] || [])
+              .filter((x) => x !== idx)
+              .map((x) => (x > idx ? x - 1 : x));
+            latestStore.records[date] = uniqueSortedIndexes(mapped, latestStore.tasks.length);
+          });
+          saveStore(latestStore);
+          render();
+        });
+
+        label.appendChild(input);
+        label.appendChild(text);
+        label.appendChild(del);
+        taskList.appendChild(label);
+      });
+
+      const total = store.tasks.length;
+      const percent = total ? Math.round((done / total) * 100) : 0;
+      progressText.textContent = `已完成 ${done} / ${total}`;
+      progressPercent.textContent = `${percent}%`;
+      progressFill.style.width = `${percent}%`;
+      renderHistory(store);
+    }
+
+    datePicker.value = getToday();
+    datePicker.addEventListener("change", render);
+    addTaskBtn.addEventListener("click", () => {
+      const text = newTaskInput.value.trim();
+      if (!text) return;
+      const store = loadStore();
+      if (!store.tasks.includes(text)) {
+        store.tasks.push(text);
+        Object.keys(store.records).forEach((dateKey) => {
+          store.records[dateKey] = uniqueSortedIndexes(store.records[dateKey] || [], store.tasks.length);
+        });
+        saveStore(store);
+      }
+      newTaskInput.value = "";
+      render();
+    });
+    newTaskInput.addEventListener("keydown", (event) => {
+      if (event.key === "Enter") addTaskBtn.click();
+    });
+    historyBtn.addEventListener("click", () => {
+      historyOpen = !historyOpen;
+      historyPanel.classList.toggle("open", historyOpen);
+      historyBtn.textContent = historyOpen ? "收起历史" : "历史";
+    });
+    render();
+
+    if ("serviceWorker" in navigator) {
+      window.addEventListener("load", async () => {
+        try {
+          const registration = await navigator.serviceWorker.register("./service-worker.js");
+          await registration.update();
+        } catch (err) {
+          console.error("Service Worker 注册失败:", err);
+        }
+      });
+    }
+  </script>
+</body>
+</html>
